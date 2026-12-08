@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.example.task_3.data.local.AttendanceEntity
 import com.example.task_3.data.local.GroupEntity
 import com.example.task_3.data.local.GroupWithDetails
+import com.example.task_3.data.local.ScheduleEntity
 import com.example.task_3.data.local.SectionCoachEntity
 import com.example.task_3.data.local.SectionEntity
 import com.example.task_3.data.local.SportsDao
@@ -14,6 +15,7 @@ import com.example.task_3.data.local.UserEntity
 import com.example.task_3.domain.AttendanceEntry
 import com.example.task_3.domain.Rule
 import com.example.task_3.domain.RuleViolation
+import com.example.task_3.domain.ScheduledTraining
 import com.example.task_3.domain.SportsGroup
 import com.example.task_3.domain.SportsRepository
 import com.example.task_3.domain.SportsSection
@@ -238,6 +240,64 @@ constructor(
             dao.deleteTraining(trainingId)
         }
 
+    override suspend fun addSchedule(
+        actorId: Long,
+        groupId: String,
+        date: LocalDate,
+        startMinutes: Int,
+        endMinutes: Int,
+    ) = database.withTransaction {
+        requireGroupManager(actorId, groupId)
+        validateSchedule(groupId, date, startMinutes, endMinutes)
+        dao.insertSchedule(
+            ScheduleEntity(newId(), groupId, date.toEpochDay(), startMinutes, endMinutes)
+        )
+    }
+
+    override suspend fun updateSchedule(
+        actorId: Long,
+        scheduleId: String,
+        date: LocalDate,
+        startMinutes: Int,
+        endMinutes: Int,
+    ) = database.withTransaction {
+        val schedule = dao.scheduleById(scheduleId) ?: throw RuleViolation(Rule.STALE_DATA)
+        requireGroupManager(actorId, schedule.groupId)
+        validateSchedule(schedule.groupId, date, startMinutes, endMinutes, scheduleId)
+        dao.updateSchedule(
+            schedule.copy(
+                date = date.toEpochDay(),
+                startMinutes = startMinutes,
+                endMinutes = endMinutes,
+            )
+        )
+    }
+
+    override suspend fun deleteSchedule(actorId: Long, scheduleId: String) =
+        database.withTransaction {
+            val schedule = dao.scheduleById(scheduleId) ?: throw RuleViolation(Rule.STALE_DATA)
+            requireGroupManager(actorId, schedule.groupId)
+            dao.deleteSchedule(scheduleId)
+        }
+
+    private suspend fun validateSchedule(
+        groupId: String,
+        date: LocalDate,
+        startMinutes: Int,
+        endMinutes: Int,
+        existingId: String? = null,
+    ) {
+        if (
+            startMinutes !in 0 until MINUTES_PER_DAY ||
+                endMinutes !in 0 until MINUTES_PER_DAY ||
+                endMinutes <= startMinutes
+        )
+            throw RuleViolation(Rule.INVALID_TIME)
+        val duplicate = dao.schedule(groupId, date.toEpochDay())
+        if (duplicate != null && duplicate.id != existingId)
+            throw RuleViolation(Rule.SCHEDULE_EXISTS)
+    }
+
     private suspend fun requireAdmin(actorId: Long) {
         if (dao.user(actorId)?.role != UserRole.ADMIN) throw RuleViolation(Rule.ACCESS_DENIED)
     }
@@ -297,7 +357,19 @@ private fun GroupWithDetails.toDomain(): SportsGroup {
                 )
             }
             .sortedByDescending { it.date },
+        schedule
+            .map {
+                ScheduledTraining(
+                    it.id,
+                    LocalDate.ofEpochDay(it.date),
+                    it.startMinutes,
+                    it.endMinutes,
+                )
+            }
+            .sortedWith(compareBy<ScheduledTraining> { it.date }.thenBy { it.startMinutes }),
     )
 }
 
 internal fun newId(): String = UUID.randomUUID().toString()
+
+private const val MINUTES_PER_DAY = 24 * 60

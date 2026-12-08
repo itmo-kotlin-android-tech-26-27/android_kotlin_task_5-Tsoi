@@ -25,6 +25,7 @@ import com.example.task_3.ui.SportsViewModel
 import com.example.task_3.ui.components.StateContent
 import com.example.task_3.ui.components.StateMessage
 import com.example.task_3.ui.components.actionErrorMessage
+import com.example.task_3.ui.forecast.ForecastRoute
 import com.example.task_3.ui.group.GroupScreen
 import com.example.task_3.ui.section.SectionScreen
 import com.example.task_3.ui.sections.SectionsScreen
@@ -53,6 +54,7 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                     val onBack: () -> Unit = { navController.popBackStack() }
                     val onHome: () -> Unit = { navController.popBackStack(Routes.SECTIONS, false) }
                     NavHost(navController, startDestination = Routes.SECTIONS) {
+                        composable(Routes.FORECAST) { ForecastRoute(onBack) }
                         composable(Routes.SECTIONS) {
                             SectionsScreen(
                                 state,
@@ -145,6 +147,16 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                     },
                                     viewModel::deleteTraining,
                                     { viewModel.changeGroupCoach(group.id, it) },
+                                    { date, start, end ->
+                                        viewModel.addSchedule(group.id, date, start, end)
+                                    },
+                                    viewModel::updateSchedule,
+                                    viewModel::deleteSchedule,
+                                    {
+                                        navController.navigate(Routes.FORECAST) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                         }
                     }

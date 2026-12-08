@@ -110,6 +110,27 @@ data class StudentEntity(
 data class TrainingEntity(@PrimaryKey val id: String, val groupId: String, val date: Long)
 
 @Entity(
+    tableName = "schedule",
+    foreignKeys =
+        [
+            ForeignKey(
+                entity = GroupEntity::class,
+                parentColumns = ["id"],
+                childColumns = ["groupId"],
+                onDelete = ForeignKey.CASCADE,
+            )
+        ],
+    indices = [Index(value = ["groupId", "date"], unique = true)],
+)
+data class ScheduleEntity(
+    @PrimaryKey val id: String,
+    val groupId: String,
+    val date: Long,
+    val startMinutes: Int,
+    val endMinutes: Int,
+)
+
+@Entity(
     tableName = "attendance",
     primaryKeys = ["trainingId", "studentId"],
     foreignKeys =

@@ -19,6 +19,13 @@ data class AttendanceEntry(val studentId: String, val studentName: String, val p
 
 data class TrainingSession(val id: String, val date: LocalDate, val entries: List<AttendanceEntry>)
 
+data class ScheduledTraining(
+    val id: String,
+    val date: LocalDate,
+    val startMinutes: Int,
+    val endMinutes: Int,
+)
+
 data class SportsGroup(
     val id: String,
     val name: String,
@@ -26,6 +33,7 @@ data class SportsGroup(
     val coachName: String,
     val students: List<SportsStudent>,
     val trainings: List<TrainingSession>,
+    val schedule: List<ScheduledTraining> = emptyList(),
 ) {
     val activeStudents: List<SportsStudent>
         get() = students.filter { it.isActive }
