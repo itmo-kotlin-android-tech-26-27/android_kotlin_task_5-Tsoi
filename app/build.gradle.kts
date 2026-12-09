@@ -39,6 +39,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.nanohttpd)
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.serialization)
     implementation(libs.okhttp)

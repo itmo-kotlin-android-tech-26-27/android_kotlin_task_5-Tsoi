@@ -5,11 +5,14 @@ import android.net.Uri
 object Routes {
     const val SECTIONS = "sections"
     const val COACHES = "coaches"
-    const val FORECAST = "forecast"
+    const val API = "api"
     const val SECTION_ID = "sectionId"
     const val GROUP_ID = "groupId"
     const val SECTION = "section/{sectionId}"
+    const val LOCATION = "location/{sectionId}"
     const val GROUP = "section/{sectionId}/group/{groupId}"
+
+    fun location(sectionId: String) = "location/${Uri.encode(sectionId)}"
 
     fun section(sectionId: String) = "section/${Uri.encode(sectionId)}"
 

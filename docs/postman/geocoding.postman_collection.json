@@ -1,0 +1,47 @@
+{
+  "info": {
+    "name": "Task 5 — реальный поиск места занятий",
+    "description": "Настоящий HTTPS-запрос Photon без API-ключа. Тот же поиск адреса, который выполняет Android-приложение на экране «Место занятий». Используется открытый геокодер Photon на данных OpenStreetMap; учебный мок Яндекса находится в отдельной коллекции app-api. Публичный сервис предназначен для умеренной нагрузки, не запускайте коллекцию циклически.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "address",
+      "value": "Лиговский проспект, 50",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Photon — найти адрес секции",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "User-Agent",
+            "value": "SportsAnalyticsTask5/1.0 (+https://github.com/itmo-kotlin-android-tech-26-27/android_kotlin_task_5-Tsoi)"
+          }
+        ],
+        "url": "https://photon.komoot.io/api/?q={{address}}&limit=1",
+        "description": "Адрес редактируется переменной address. Ключ, регистрация и GPS не требуются. Параметр lang не задаётся: Photon не поддерживает ru, локальные имена возвращаются по данным OSM. Ответ может быть пустым для неизвестного адреса; для примера адреса ожидается один результат."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"GeoJSON response\", () => { const b = pm.response.json(); pm.expect(b.type).to.eql(\"FeatureCollection\"); pm.expect(b.features).to.be.an(\"array\"); pm.expect(b.features.length).to.be.at.most(1); });",
+              "pm.test(\"Address has a point with longitude/latitude\", () => { const f = pm.response.json().features; pm.expect(f).to.have.lengthOf(1); pm.expect(f[0].geometry.type).to.eql(\"Point\"); const p = f[0].geometry.coordinates; pm.expect(p).to.have.lengthOf(2); pm.expect(p[0]).to.be.a(\"number\").and.within(-180, 180); pm.expect(p[1]).to.be.a(\"number\").and.within(-90, 90); pm.expect(f[0].properties).to.be.an(\"object\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

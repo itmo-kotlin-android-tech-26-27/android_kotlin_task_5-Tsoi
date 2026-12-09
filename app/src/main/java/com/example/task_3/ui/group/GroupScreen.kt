@@ -60,7 +60,7 @@ fun GroupScreen(
     onAddSchedule: (LocalDate, Int, Int) -> Unit,
     onUpdateSchedule: (String, LocalDate, Int, Int) -> Unit,
     onDeleteSchedule: (String) -> Unit,
-    onForecast: (() -> Unit)? = null,
+    onLocation: (() -> Unit)? = null,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -140,10 +140,10 @@ fun GroupScreen(
                         }
                     }
                 }
-                if (onForecast != null) {
+                if (onLocation != null) {
                     item {
-                        OutlinedButton(onClick = onForecast, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.forecast_button))
+                        OutlinedButton(onClick = onLocation, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.location_button))
                         }
                     }
                 }
