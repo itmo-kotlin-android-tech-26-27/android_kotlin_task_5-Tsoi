@@ -38,4 +38,22 @@ interface SportsRepository {
     )
 
     suspend fun deleteTraining(actorId: Long, trainingId: String)
+
+    suspend fun addSchedule(
+        actorId: Long,
+        groupId: String,
+        date: LocalDate,
+        startMinutes: Int,
+        endMinutes: Int,
+    )
+
+    suspend fun updateSchedule(
+        actorId: Long,
+        scheduleId: String,
+        date: LocalDate,
+        startMinutes: Int,
+        endMinutes: Int,
+    )
+
+    suspend fun deleteSchedule(actorId: Long, scheduleId: String)
 }

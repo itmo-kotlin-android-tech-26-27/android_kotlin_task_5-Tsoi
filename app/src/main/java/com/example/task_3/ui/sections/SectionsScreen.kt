@@ -41,6 +41,7 @@ fun SectionsScreen(
     onAddSection: (String, String) -> Unit,
     onCoaches: () -> Unit,
     onSwitchUser: () -> Unit,
+    onApi: () -> Unit,
 ) {
     val user = state.user ?: return
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -89,6 +90,15 @@ fun SectionsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.manage_coaches))
+                    }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = onApi,
+                        enabled = !action.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.api_title))
                     }
                 }
             }

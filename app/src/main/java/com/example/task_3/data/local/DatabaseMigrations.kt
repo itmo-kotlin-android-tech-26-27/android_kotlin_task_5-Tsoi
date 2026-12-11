@@ -28,3 +28,20 @@ val MIGRATION_1_2: Migration =
             )
         }
     }
+
+val MIGRATION_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS schedule (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    groupId TEXT NOT NULL,
+                    date INTEGER NOT NULL,
+                    startMinutes INTEGER NOT NULL,
+                    endMinutes INTEGER NOT NULL,
+                    FOREIGN KEY(groupId) REFERENCES sports_groups(id)
+                    ON UPDATE NO ACTION ON DELETE CASCADE)"""
+            )
+            db.execSQL("CREATE UNIQUE INDEX index_schedule_groupId_date ON schedule(groupId, date)")
+        }
+    }

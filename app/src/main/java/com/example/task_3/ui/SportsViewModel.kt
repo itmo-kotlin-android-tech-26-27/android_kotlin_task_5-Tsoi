@@ -150,6 +150,16 @@ constructor(
 
     fun deleteTraining(id: String) = asUser { repository.deleteTraining(it, id) }
 
+    fun addSchedule(groupId: String, date: LocalDate, startMinutes: Int, endMinutes: Int) = asUser {
+        repository.addSchedule(it, groupId, date, startMinutes, endMinutes)
+    }
+
+    fun updateSchedule(id: String, date: LocalDate, startMinutes: Int, endMinutes: Int) = asUser {
+        repository.updateSchedule(it, id, date, startMinutes, endMinutes)
+    }
+
+    fun deleteSchedule(id: String) = asUser { repository.deleteSchedule(it, id) }
+
     private fun asUser(block: suspend (Long) -> Unit) {
         val actorId = uiState.value.user?.id ?: return
         perform { block(actorId) }
@@ -191,5 +201,7 @@ private fun Exception.messageResource(): Int =
         Rule.BAD_CREDENTIALS -> R.string.bad_credentials
         Rule.COACH_NOT_ASSIGNED -> R.string.coach_not_assigned
         Rule.ASSIGNMENT_IN_USE -> R.string.assignment_in_use
+        Rule.INVALID_TIME -> R.string.invalid_time
+        Rule.SCHEDULE_EXISTS -> R.string.schedule_exists
         null -> R.string.write_error
     }

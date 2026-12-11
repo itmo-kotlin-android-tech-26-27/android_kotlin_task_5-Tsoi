@@ -16,6 +16,7 @@ data class GroupWithDetails(
     @Relation(parentColumn = "id", entityColumn = "groupId") val students: List<StudentEntity>,
     @Relation(parentColumn = "id", entityColumn = "groupId", entity = TrainingEntity::class)
     val trainings: List<TrainingWithAttendance>,
+    @Relation(parentColumn = "id", entityColumn = "groupId") val schedule: List<ScheduleEntity>,
 )
 
 data class SectionWithGroups(

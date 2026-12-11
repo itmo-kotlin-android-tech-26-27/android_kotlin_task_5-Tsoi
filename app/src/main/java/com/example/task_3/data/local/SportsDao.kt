@@ -59,6 +59,12 @@ interface SportsDao {
     @Query("SELECT * FROM trainings WHERE id = :id")
     suspend fun trainingById(id: String): TrainingEntity?
 
+    @Query("SELECT * FROM schedule WHERE groupId = :groupId AND date = :date")
+    suspend fun schedule(groupId: String, date: Long): ScheduleEntity?
+
+    @Query("SELECT * FROM schedule WHERE id = :id")
+    suspend fun scheduleById(id: String): ScheduleEntity?
+
     @Query("SELECT * FROM attendance WHERE trainingId = :trainingId")
     suspend fun attendance(trainingId: String): List<AttendanceEntity>
 
@@ -72,6 +78,10 @@ interface SportsDao {
 
     @Insert suspend fun insertTraining(training: TrainingEntity)
 
+    @Insert suspend fun insertSchedule(schedule: ScheduleEntity)
+
+    @Update suspend fun updateSchedule(schedule: ScheduleEntity)
+
     @Upsert suspend fun upsertAttendance(attendance: List<AttendanceEntity>)
 
     @Update suspend fun updateStudent(student: StudentEntity)
@@ -81,4 +91,6 @@ interface SportsDao {
     @Query("DELETE FROM sports_groups WHERE id = :id") suspend fun deleteGroup(id: String)
 
     @Query("DELETE FROM trainings WHERE id = :id") suspend fun deleteTraining(id: String)
+
+    @Query("DELETE FROM schedule WHERE id = :id") suspend fun deleteSchedule(id: String)
 }

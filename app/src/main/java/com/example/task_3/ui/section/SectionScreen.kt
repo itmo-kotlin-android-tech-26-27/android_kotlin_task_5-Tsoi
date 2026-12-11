@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,6 +48,7 @@ fun SectionScreen(
     onAddGroup: (String, Long?) -> Unit,
     onDeleteSection: () -> Unit,
     onAssignCoach: (Long) -> Unit,
+    onLocation: () -> Unit,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -58,6 +60,11 @@ fun SectionScreen(
             contentPadding = PaddingValues(AppDimens.screenPadding),
             verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
         ) {
+            item {
+                OutlinedButton(onClick = onLocation, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.location_button))
+                }
+            }
             item {
                 AttendanceCard(
                     stringResource(R.string.section_attendance),

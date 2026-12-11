@@ -1,0 +1,287 @@
+{
+  "info": {
+    "name": "Task 5 — API приложения и контракт Яндекс Геокодера",
+    "description": "Настоящий HTTP-сервер внутри Android. /api/v1/* отдаёт актуальные данные Room; /v1/ — явно помеченный учебный мок части контракта Яндекса. Запустите API от администратора и выполните adb forward tcp:8080 tcp:8080. Коллекция читает данные и проверяет отказ на POST; данные не изменяет.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "apiBaseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"JSON response in UTF-8\", () => { const type = pm.response.headers.get(\"Content-Type\") || \"\"; pm.expect(type).to.match(/application\\/json/i); pm.expect(type).to.match(/charset=utf-8/i); pm.response.json(); });",
+          "pm.test(\"Credentials and student names are not exported\", () => { const forbidden = [\"password\", \"passwordHash\", \"passwordSalt\", \"login\", \"students\", \"studentName\"]; const visit = value => { if (!value || typeof value !== \"object\") return; Object.keys(value).forEach(key => { pm.expect(forbidden, \"Exported field: \" + key).not.to.include(key); visit(value[key]); }); }; visit(pm.response.json()); });"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Состояние сервера",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/health",
+        "description": "Запускайте коллекцию после статуса «API работает» в приложении. До первого снимка Room сервер может ответить 503 starting."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Server ready and mock declared\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(\"ready\"); pm.expect(b.mockGeocoder).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Актуальные секции из Room",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/api/v1/sections",
+        "description": "Возвращает секции, группы, тренеров и агрегированную посещаемость из текущей базы приложения. Проверки не зависят от количества демо-записей."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Sections have expected shape\", () => { pm.expect(body.sections).to.be.an(\"array\"); const sectionIds = []; const groupIds = []; const checkStats = s => { [\"athleteCount\", \"trainingCount\", \"attendedVisits\", \"possibleVisits\"].forEach(k => pm.expect(s[k], k).to.be.a(\"number\").and.at.least(0)); pm.expect(s.attendedVisits).to.be.at.most(s.possibleVisits); if (s.attendancePercent !== null) pm.expect(s.attendancePercent).to.be.a(\"number\").and.within(0, 100); }; body.sections.forEach(section => { pm.expect(section.id).to.be.a(\"string\").and.not.empty; pm.expect(section.name).to.be.a(\"string\").and.not.empty; pm.expect(section.location).to.be.a(\"string\"); pm.expect(section.coaches).to.be.an(\"array\"); section.coaches.forEach(c => { pm.expect(c.id).to.be.a(\"number\"); pm.expect(c.name).to.be.a(\"string\"); }); checkStats(section.statistics); pm.expect(section.groups).to.be.an(\"array\"); section.groups.forEach(group => { pm.expect(group.id).to.be.a(\"string\").and.not.empty; pm.expect(group.name).to.be.a(\"string\"); pm.expect(group.coach.id).to.be.a(\"number\"); pm.expect(group.coach.name).to.be.a(\"string\"); pm.expect(group.scheduleCount).to.be.a(\"number\").and.at.least(0); checkStats(group.statistics); groupIds.push(group.id); }); sectionIds.push(section.id); }); pm.collectionVariables.set(\"observedSectionIds\", JSON.stringify(sectionIds)); pm.collectionVariables.set(\"observedGroupIds\", JSON.stringify(groupIds)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Актуальное расписание из Room",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/api/v1/schedule",
+        "description": "Сначала выполните запрос секций или запустите всю коллекцию. Идентификаторы расписания сверяются с ответом предыдущего запроса; пустое расписание допустимо."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Schedule uses declared timezone and valid dates/times\", () => { pm.expect(body.timezone).to.eql(\"Europe/Moscow\"); pm.expect(body.schedule).to.be.an(\"array\"); body.schedule.forEach(row => { [\"id\", \"sectionId\", \"sectionName\", \"groupId\", \"groupName\", \"coachName\"].forEach(k => pm.expect(row[k], k).to.be.a(\"string\").and.not.empty); pm.expect(row.coachId).to.be.a(\"number\"); pm.expect(row.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(row.startTime).to.match(/^([01]\\d|2[0-3]):[0-5]\\d$/); pm.expect(row.endTime).to.match(/^([01]\\d|2[0-3]):[0-5]\\d$/); pm.expect(row.endTime > row.startTime).to.eql(true); }); });",
+              "pm.test(\"Schedule references returned sections and groups\", () => { const sectionIds = JSON.parse(pm.collectionVariables.get(\"observedSectionIds\") || \"[]\"); const groupIds = JSON.parse(pm.collectionVariables.get(\"observedGroupIds\") || \"[]\"); body.schedule.forEach(row => { pm.expect(sectionIds).to.include(row.sectionId); pm.expect(groupIds).to.include(row.groupId); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Яндекс: известный адрес (мок)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/v1/?apikey=mock&geocode=%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3&lang=ru_RU&format=json",
+        "description": "Локальный учебный мок части JSON-контракта Яндекс Геокодера. Внешнего запроса к Яндексу нет, координаты — заданная фикстура города; mock не является настоящим API-ключом."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Explicit mock marker\", () => pm.expect(pm.response.headers.get(\"X-Mock-Service\")).to.eql(\"yandex-geocoder-contract\"));",
+              "pm.test(\"Yandex response envelope and lon/lat string\", () => { const c = pm.response.json().response.GeoObjectCollection; pm.expect(c.metaDataProperty.GeocoderResponseMetaData.found).to.eql(\"1\"); pm.expect(c.featureMember).to.have.lengthOf(1); const object = c.featureMember[0].GeoObject; pm.expect(object.Point.pos).to.eql(\"30.3141 59.9386\"); pm.expect(object.name).to.eql(\"Санкт-Петербург\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Яндекс: ничего не найдено (мок)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/v1/?apikey=mock&geocode=unknown-training-venue&lang=ru_RU&format=json"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Empty collection\", () => { const c = pm.response.json().response.GeoObjectCollection; pm.expect(c.metaDataProperty.GeocoderResponseMetaData.found).to.eql(\"0\"); pm.expect(c.featureMember).to.be.an(\"array\").and.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Яндекс: отсутствует geocode",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/v1/?apikey=mock&lang=ru_RU&format=json"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Structured error\", () => { const b = pm.response.json(); pm.expect(b.statusCode).to.eql(400); pm.expect(b.error).to.eql(\"Bad Request\"); pm.expect(b.message).to.be.a(\"string\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Яндекс: неверный учебный ключ",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/v1/?apikey=wrong&geocode=Saint-Petersburg&lang=ru_RU&format=json"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Structured error\", () => { const b = pm.response.json(); pm.expect(b.statusCode).to.eql(403); pm.expect(b.error).to.eql(\"Forbidden\"); pm.expect(b.message).to.be.a(\"string\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Яндекс: неподдерживаемый формат",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/v1/?apikey=mock&geocode=Saint-Petersburg&lang=ru_RU&format=xml"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Structured error\", () => { const b = pm.response.json(); pm.expect(b.statusCode).to.eql(400); pm.expect(b.error).to.eql(\"Bad Request\"); pm.expect(b.message).to.be.a(\"string\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Запись через API запрещена",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/api/v1/sections",
+        "description": "Проверяет только запрет метода. Запись в Room через HTTP не реализована, тело запроса отсутствует."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 405\", () => pm.response.to.have.status(405));",
+              "pm.test(\"Structured error\", () => { const b = pm.response.json(); pm.expect(b.statusCode).to.eql(405); pm.expect(b.error).to.eql(\"Method Not Allowed\"); pm.expect(b.message).to.be.a(\"string\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Неизвестный маршрут",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{apiBaseUrl}}/does-not-exist"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Structured error\", () => { const b = pm.response.json(); pm.expect(b.statusCode).to.eql(404); pm.expect(b.error).to.eql(\"Not Found\"); pm.expect(b.message).to.be.a(\"string\").and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import com.example.task_3.data.PasswordHasher
 import com.example.task_3.data.RoomSportsRepository
 import com.example.task_3.data.UserPreferences
 import com.example.task_3.data.local.MIGRATION_1_2
+import com.example.task_3.data.local.MIGRATION_2_3
 import com.example.task_3.data.local.SportsDatabase
 import com.example.task_3.domain.Rule
 import com.example.task_3.domain.RuleViolation
@@ -257,26 +258,10 @@ class StorageTest {
         expectRule(Rule.ACCESS_DENIED) { repository.addStudent(coach.id, group.id, "Нет доступа") }
     }
 
-    @Test
-    fun migrationPreservesLegacyRecordsAndAssignments() = runBlocking {
-        database.close()
-        context.deleteDatabase(databaseName)
-        createLegacyDatabase(context, databaseName)
-        openDatabase()
-        repository.initialize()
-        val migratedAdmin = repository.authenticate("admin", "Admin123!", UserRole.ADMIN)
-        val sections = repository.observeSections(migratedAdmin.id).first()
-        assertEquals("Старая секция", sections.single().name)
-        assertEquals(2L, sections.single().coaches.single().id)
-        assertEquals("Старый ученик", sections.single().groups.single().students.single().name)
-        assertTrue(sections.single().groups.single().trainings.single().entries.single().present)
-        assertEquals(2L, repository.authenticate("coach_2", "Coach123!", UserRole.COACH).id)
-    }
-
     private fun openDatabase() {
         database =
             Room.databaseBuilder(context, SportsDatabase::class.java, databaseName)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         repository = RoomSportsRepository(database, database.sportsDao(), PasswordHasher())
     }

@@ -22,17 +22,23 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.task_3.R
 import com.example.task_3.ui.SportsViewModel
+import com.example.task_3.ui.api.ApiRoute
+import com.example.task_3.ui.api.ApiViewModel
 import com.example.task_3.ui.components.StateContent
 import com.example.task_3.ui.components.StateMessage
 import com.example.task_3.ui.components.actionErrorMessage
 import com.example.task_3.ui.group.GroupScreen
+import com.example.task_3.ui.location.LocationRoute
 import com.example.task_3.ui.section.SectionScreen
 import com.example.task_3.ui.sections.SectionsScreen
 import com.example.task_3.ui.users.CoachesScreen
 import com.example.task_3.ui.users.LoginScreen
 
 @Composable
-fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
+fun SportsAnalyticsApp(
+    viewModel: SportsViewModel = hiltViewModel(),
+    apiViewModel: ApiViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
     val errorMessage = actionErrorMessage(action.error)
@@ -53,6 +59,23 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                     val onBack: () -> Unit = { navController.popBackStack() }
                     val onHome: () -> Unit = { navController.popBackStack(Routes.SECTIONS, false) }
                     NavHost(navController, startDestination = Routes.SECTIONS) {
+                        composable(
+                            Routes.LOCATION,
+                            arguments =
+                                listOf(
+                                    navArgument(Routes.SECTION_ID) { type = NavType.StringType }
+                                ),
+                        ) { entry ->
+                            val section =
+                                state.sections.firstOrNull {
+                                    it.id == entry.arguments?.getString(Routes.SECTION_ID)
+                                }
+                            if (section == null) MissingRecord(onHome)
+                            else LocationRoute(section.name, section.location, onBack)
+                        }
+                        composable(Routes.API) {
+                            if (user.isAdmin) ApiRoute(onBack, apiViewModel)
+                        }
                         composable(Routes.SECTIONS) {
                             SectionsScreen(
                                 state,
@@ -66,6 +89,7 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                 viewModel::addSection,
                                 { navController.navigate(Routes.COACHES) },
                                 viewModel::logout,
+                                { navController.navigate(Routes.API) { launchSingleTop = true } },
                             )
                         }
                         composable(Routes.COACHES) {
@@ -108,6 +132,11 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                     },
                                     { viewModel.deleteSection(section.id) },
                                     { viewModel.setSectionCoach(section.id, it, true) },
+                                    {
+                                        navController.navigate(Routes.location(section.id)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                         }
                         composable(
@@ -145,6 +174,16 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                     },
                                     viewModel::deleteTraining,
                                     { viewModel.changeGroupCoach(group.id, it) },
+                                    { date, start, end ->
+                                        viewModel.addSchedule(group.id, date, start, end)
+                                    },
+                                    viewModel::updateSchedule,
+                                    viewModel::deleteSchedule,
+                                    {
+                                        navController.navigate(Routes.location(section.id)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                         }
                     }
